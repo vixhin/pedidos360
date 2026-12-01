@@ -100,6 +100,16 @@ public class SecurityConfig {
                     .hasRole("ADMIN")
 
                 // ── PEDIDOS ───────────────────────────────────────────────
+                // Pedidos: cupones, configuración comercial y operación son solo de ADMIN
+                .requestMatchers(HttpMethod.GET, "/api/bff/pedidos/cupones/activos")
+                    .hasAuthority("SCOPE_access_as_user")
+                .requestMatchers("/api/bff/pedidos/cupones", "/api/bff/pedidos/cupones/**",
+                        "/api/bff/pedidos/configuracion", "/api/bff/pedidos/configuracion/**",
+                        "/api/bff/pedidos/admin/**")
+                    .hasRole("ADMIN")
+                // El cliente puede cancelar su pedido: pedidos-service valida qué cambio permite cada rol
+                .requestMatchers(HttpMethod.PUT, "/api/bff/pedidos/*/estado")
+                    .hasAuthority("SCOPE_access_as_user")
                 .requestMatchers(HttpMethod.GET, "/api/bff/pedidos/**")
                     .hasAuthority("SCOPE_access_as_user")
                 .requestMatchers(HttpMethod.POST, "/api/bff/pedidos/**")

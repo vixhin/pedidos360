@@ -61,7 +61,10 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
             return;
         }
 
-        boolean isInternal = esLlaveInterna(request.getHeader("X-Internal-Service-Key"));
+        boolean claveValida = esLlaveInterna(request.getHeader("X-Internal-Service-Key"));
+        boolean porUsuario = claveValida && actuaPorUsuario(request);
+        // "interno" = llamada de otro servicio, sin una persona detrás
+        boolean isInternal = claveValida && !porUsuario;
         if (isInternal) {
             request.setAttribute("p360.internal", Boolean.TRUE);
         }
@@ -87,6 +90,8 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
             request.setAttribute("p360.userId", jwtUtil.extractUserId(token));
             request.setAttribute("p360.email", jwtUtil.extractEmail(token));
             request.setAttribute("p360.role", jwtUtil.extractRole(token));
+        } else if (porUsuario) {
+            aplicarIdentidadDelBff(request);
         } else if (!isInternal && autoDevAdmin) {
             // Sólo perfil dev: permite usar el frontend local sin iniciar sesión.
             request.setAttribute("p360.userId", 1L);
@@ -127,6 +132,10 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
                 return "Acceso denegado: no puede acceder a los favoritos de otro usuario.";
             }
             return null;
+        }
+
+        if (path.startsWith(BASE + "/internal/")) {
+            return "Ruta reservada a servicios internos.";
         }
 
         if ("GET".equalsIgnoreCase(method)) {
@@ -211,5 +220,27 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
         res.setContentType("application/json");
         res.setCharacterEncoding("UTF-8");
         res.getWriter().write(String.format("{\"success\":false,\"message\":\"%s\",\"data\":null}", msg));
+    }
+
+    /** El BFF acompaña la clave interna con la identidad de la persona: en ese caso mandan SUS permisos. */
+    private boolean actuaPorUsuario(HttpServletRequest request) {
+        return request.getHeader("X-User-Sub") != null || request.getHeader("X-User-Id") != null
+                || request.getHeader("X-User-Role") != null || request.getHeader("X-User-Roles") != null
+                || request.getHeader("X-User-Email") != null;
+    }
+
+    private void aplicarIdentidadDelBff(HttpServletRequest request) {
+        String uid = request.getHeader("X-User-Id");
+        if (StringUtils.hasText(uid)) {
+            try {
+                request.setAttribute("p360.userId", Long.parseLong(uid.trim()));
+            } catch (NumberFormatException ignored) {
+                // Sin ID válido la persona no podrá tocar recursos propios
+            }
+        }
+        request.setAttribute("p360.email", request.getHeader("X-User-Email"));
+        String roles = request.getHeader("X-User-Roles") != null
+                ? request.getHeader("X-User-Roles") : request.getHeader("X-User-Role");
+        request.setAttribute("p360.role", roles != null ? roles : "CLIENTE");
     }
 }

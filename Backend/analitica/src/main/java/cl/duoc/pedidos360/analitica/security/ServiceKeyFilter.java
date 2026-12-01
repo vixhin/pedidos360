@@ -108,7 +108,8 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
 
         // Restricción a rol ADMIN para analítica
         String effectiveRole = (String) request.getAttribute("p360.role");
-        boolean isAdmin = isInternal || (effectiveRole != null && (effectiveRole.contains("ADMIN") || "ADMIN".equalsIgnoreCase(effectiveRole)));
+        boolean isService = isInternal && !actuaPorUsuario(request);
+        boolean isAdmin = isService || (effectiveRole != null && (effectiveRole.contains("ADMIN") || "ADMIN".equalsIgnoreCase(effectiveRole)));
 
         if (!isAdmin) {
             sendError(request, response, HttpServletResponse.SC_FORBIDDEN, "Acceso restringido: Solo administradores pueden consultar o emitir analítica.");
@@ -168,5 +169,11 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
         res.setCharacterEncoding("UTF-8");
         res.getWriter().write(String.format("{\"success\":false,\"message\":\"%s\",\"data\":null}", msg));
     }
-}
 
+    /** El BFF acompaña la clave interna con la identidad de la persona: en ese caso mandan SUS permisos. */
+    private boolean actuaPorUsuario(HttpServletRequest request) {
+        return request.getHeader("X-User-Sub") != null || request.getHeader("X-User-Id") != null
+                || request.getHeader("X-User-Role") != null || request.getHeader("X-User-Roles") != null
+                || request.getHeader("X-User-Email") != null;
+    }
+}

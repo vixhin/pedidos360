@@ -1,5 +1,6 @@
 package cl.duoc.pedidos360.bff.controller;
 
+import cl.duoc.pedidos360.bff.security.EntraIdentity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -78,10 +79,12 @@ public class BffEntraSyncController {
                 jwt.getSubject(), email, nombre, rol);
 
         // 4. Invocar usuario-service mediante endpoint interno seguro
-        Map<String, String> payload = new HashMap<>();
+        Map<String, Object> payload = new HashMap<>();
         payload.put("email", email);
         payload.put("nombre", nombre);
         payload.put("rol", rol);
+        // Solo un app role presente en el token autoriza a usuario-service a fijar ese rol
+        payload.put("rolFromAppRole", !EntraIdentity.appRoles(jwt).isEmpty());
 
         try {
             String responseBody = usuarioClient.post()

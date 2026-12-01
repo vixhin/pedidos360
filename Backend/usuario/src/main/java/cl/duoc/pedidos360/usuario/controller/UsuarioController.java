@@ -77,6 +77,8 @@ public class UsuarioController {
             // Prevenir escalamiento de privilegios: perfil propio no puede cambiar rol ni estado
             dto.setRol(actual.getRol());
             dto.setEstado(actual.getEstado());
+            // La contraseña solo se cambia en /me/password, que exige la contraseña actual
+            dto.setPassword(null);
             UsuarioResponseDTO actualizado = usuarioService.actualizarUsuario(actual.getId(), dto);
             return ResponseEntity.ok(ApiResponse.ok("Perfil actualizado correctamente", actualizado));
         } catch (RuntimeException ex) {

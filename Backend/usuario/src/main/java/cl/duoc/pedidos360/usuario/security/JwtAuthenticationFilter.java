@@ -122,6 +122,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     request.setAttribute("p360.role", rol.name());
 
                     SecurityContextHolder.getContext().setAuthentication(auth);
+                } else if (request.getRequestURI().startsWith("/api/internal/")) {
+                    // Servicio a servicio sin usuario (BFF, chat): solo habilita las rutas internas
+                    SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                            "internal-service", null, List.of(new SimpleGrantedAuthority("ROLE_SERVICE"))));
                 }
             }
         }
