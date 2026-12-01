@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 
+// La contraseña de las cuentas de prueba se entrega por variable de entorno
+const E2E_PASSWORD = process.env['E2E_PASSWORD'] ?? 'Definir-E2E_PASSWORD';
+
 test.describe('Pruebas de Caja Negra - Funcionalidades e Interacción Completa de la App', () => {
 
   test.beforeEach(async ({ page }) => {
@@ -83,7 +86,7 @@ test.describe('Pruebas de Caja Negra - Funcionalidades e Interacción Completa d
     // 1. Iniciar sesión como Administrador
     await page.goto('/login');
     await page.locator('input[name="loginEmail"]').fill('admin@pedidos360.cl');
-    await page.locator('input[name="loginPassword"]').fill('chupalovixo');
+    await page.locator('input[name="loginPassword"]').fill(E2E_PASSWORD);
     await page.locator('button[type="submit"]', { hasText: 'Iniciar sesión' }).click();
 
     await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 10000 });

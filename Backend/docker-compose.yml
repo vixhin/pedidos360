@@ -4,6 +4,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: pedidos360-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -121,6 +122,9 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: carrito_db
+      # Sin valor: se pasan solo si están definidas (.env), con las mismas claves que usuario y bff
+      JWT_SECRET:
+      BFF_INTERNAL_KEY:
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       RABBITMQ_HOST: rabbitmq
@@ -149,6 +153,11 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: analitica_db
+      # Sin valor: se pasan solo si están definidas (.env), con las mismas claves que usuario y bff
+      JWT_SECRET:
+      BFF_INTERNAL_KEY:
+      # Sin esto el perfil dev no consume analytics.queue
+      RABBITMQ_LISTENER_AUTO_STARTUP: ${RABBITMQ_LISTENER_AUTO_STARTUP:-true}
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       RABBITMQ_HOST: rabbitmq
@@ -177,6 +186,9 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: productos_db
+      # Sin valor: se pasan solo si están definidas (.env), con las mismas claves que usuario y bff
+      JWT_SECRET:
+      BFF_INTERNAL_KEY:
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
@@ -199,6 +211,9 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: notificacion_db
+      # Sin valor: se pasan solo si están definidas (.env), con las mismas claves que usuario y bff
+      JWT_SECRET:
+      BFF_INTERNAL_KEY:
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       RABBITMQ_HOST: rabbitmq

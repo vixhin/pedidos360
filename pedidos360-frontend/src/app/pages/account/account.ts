@@ -166,9 +166,7 @@ export class Account implements OnInit {
     this.pedidoSvc.cargarPedidosDeUsuario();
 
     // Cargar perfil completo desde backend para teléfono y dirección
-    const userUrl = u.id
-      ? `${this.urls.base('usuario')}/${u.id}`
-      : `${this.urls.base('usuario')}/me`;
+    const userUrl = `${this.urls.base('usuario')}/me`;
 
     this.http.get<{ success: boolean; data: any }>(userUrl).subscribe({
       next: (res) => {
@@ -231,9 +229,7 @@ export class Account implements OnInit {
       direccion: this.editDireccion().trim() || null,
     };
 
-    const targetUrl = u.id
-      ? `${this.urls.base('usuario')}/${u.id}`
-      : `${this.urls.base('usuario')}/me`;
+    const targetUrl = `${this.urls.base('usuario')}/me`;
 
     this.isSavingProfile.set(true);
 
@@ -293,9 +289,7 @@ export class Account implements OnInit {
       newPassword: this.newPassword(),
     };
 
-    const targetUrl = u.id
-      ? `${this.urls.base('usuario')}/${u.id}/password`
-      : `${this.urls.base('usuario')}/me/password`;
+    const targetUrl = `${this.urls.base('usuario')}/me/password`;
 
     this.isChangingPassword.set(true);
 

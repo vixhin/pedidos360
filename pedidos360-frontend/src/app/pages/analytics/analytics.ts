@@ -8,7 +8,7 @@ import { Icon } from '../../shared/icon/icon';
 import { CatalogService } from '../../core/services/catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PedidoService, CuponItem, ConfiguracionComercialItem } from '../../core/services/pedido.service';
-import { API_CONFIG } from '../../core/config/api.config';
+import { BackendUrlService } from '../../core/services/backend-url.service';
 import { Product } from '../../core/models/catalog.model';
 
 export interface CategoryMetric {
@@ -88,6 +88,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 })
 export class Analytics implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly urls = inject(BackendUrlService);
   readonly catalog = inject(CatalogService);
   readonly auth = inject(AuthService);
   readonly pedidoSvc = inject(PedidoService);
@@ -269,13 +270,13 @@ export class Analytics implements OnInit {
 
     forkJoin({
       pedidos: this.http
-        .get<PedidoRaw[]>(`${API_CONFIG.pedidos}/pedidos`)
+        .get<PedidoRaw[]>(`${this.urls.base('pedidos')}`)
         .pipe(catchError((err) => {
           console.error('[Analytics] Error cargando pedidos:', err);
           return of(null);
         })),
       productos: this.http
-        .get<any>(`${API_CONFIG.productos}/productos`)
+        .get<any>(`${this.urls.base('productos')}`)
         .pipe(catchError((err) => {
           console.error('[Analytics] Error cargando productos:', err);
           return of(null);

@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 
+// La contraseña de las cuentas de prueba se entrega por variable de entorno
+const E2E_PASSWORD = process.env['E2E_PASSWORD'] ?? 'Definir-E2E_PASSWORD';
+
 test.describe('Pruebas de Caja Negra - Autenticación y Registro', () => {
 
   test.beforeEach(async ({ page }) => {
@@ -100,7 +103,7 @@ test.describe('Pruebas de Caja Negra - Autenticación y Registro', () => {
 
     await page.locator('input[name="registerNombre"]').fill('Usuario E2E Playwright');
     await page.locator('input[name="registerEmail"]').fill(uniqueEmail);
-    await page.locator('input[name="registerPassword"]').fill('chupalovixo');
+    await page.locator('input[name="registerPassword"]').fill(E2E_PASSWORD);
 
     const submitRegister = page.locator('button[type="submit"]', { hasText: 'Crear cuenta' });
     await submitRegister.click();
@@ -111,7 +114,7 @@ test.describe('Pruebas de Caja Negra - Autenticación y Registro', () => {
     // 2. Si regresa al login o permanece, probar login válido con credenciales semilla
     if (await page.locator('input[name="loginEmail"]').isVisible()) {
       await page.locator('input[name="loginEmail"]').fill('cliente@pedidos360.cl');
-      await page.locator('input[name="loginPassword"]').fill('chupalovixo');
+      await page.locator('input[name="loginPassword"]').fill(E2E_PASSWORD);
       await page.locator('button[type="submit"]', { hasText: 'Iniciar sesión' }).click();
     }
 
