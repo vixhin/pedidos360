@@ -1,6 +1,7 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
+import { API_CONFIG } from '../config/api.config';
 
 function getXsrfToken(): string | null {
   if (typeof document === 'undefined') return null;
@@ -14,6 +15,13 @@ function getXsrfToken(): string | null {
  * y adjunta el token anti-CSRF X-XSRF-TOKEN en solicitudes mutantes (POST/PUT/PATCH/DELETE).
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  // El BFF (API Manager) se autentica solo con el Access Token de Entra ID que agrega
+  // MsalInterceptor. Enviar cookies obligaría a responder Access-Control-Allow-Credentials,
+  // que API Gateway no entrega, y el navegador bloquearía todas esas llamadas.
+  if (req.url.startsWith(API_CONFIG.bff)) {
+    return next(req);
+  }
+
   const authService = inject(AuthService);
   const token = authService.token();
 

@@ -88,7 +88,7 @@ services:
   pedidos:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
-      KAFKA_ENABLED: ${KAFKA_ENABLED:-false}
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
     depends_on:
       kafka:
         condition: service_healthy
@@ -96,7 +96,7 @@ services:
   analitica:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
-      KAFKA_ENABLED: ${KAFKA_ENABLED:-false}
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
     depends_on:
       kafka:
         condition: service_healthy

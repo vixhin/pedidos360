@@ -68,7 +68,12 @@ public class OutboxAdminController {
         if (serviceKey != null && !serviceKey.trim().isEmpty() &&
                 bffInternalKey != null && !bffInternalKey.trim().isEmpty() &&
                 bffInternalKey.equals(serviceKey)) {
-            return true;
+            // Si el BFF actúa por una persona, su rol debe ser ADMIN
+            String roles = request.getHeader("X-User-Roles") != null
+                    ? request.getHeader("X-User-Roles") : request.getHeader("X-User-Role");
+            boolean porUsuario = roles != null || request.getHeader("X-User-Sub") != null
+                    || request.getHeader("X-User-Id") != null;
+            return !porUsuario || (roles != null && roles.contains("ADMIN"));
         }
 
         // B. Verificación de autenticación JWT con rol ADMIN

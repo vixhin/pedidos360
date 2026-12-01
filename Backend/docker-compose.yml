@@ -4,6 +4,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: pedidos360-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -121,6 +122,9 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: carrito_db
+      # Sin valor: se pasan solo si están definidas (.env), con las mismas claves que usuario y bff
+      JWT_SECRET:
+      BFF_INTERNAL_KEY:
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       RABBITMQ_HOST: rabbitmq
@@ -149,6 +153,11 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: analitica_db
+      # Sin valor: se pasan solo si están definidas (.env), con las mismas claves que usuario y bff
+      JWT_SECRET:
+      BFF_INTERNAL_KEY:
+      # Sin esto el perfil dev no consume analytics.queue
+      RABBITMQ_LISTENER_AUTO_STARTUP: ${RABBITMQ_LISTENER_AUTO_STARTUP:-true}
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       RABBITMQ_HOST: rabbitmq
@@ -177,6 +186,9 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: productos_db
+      # Sin valor: se pasan solo si están definidas (.env), con las mismas claves que usuario y bff
+      JWT_SECRET:
+      BFF_INTERNAL_KEY:
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
@@ -199,6 +211,9 @@ services:
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: notificacion_db
+      # Sin valor: se pasan solo si están definidas (.env), con las mismas claves que usuario y bff
+      JWT_SECRET:
+      BFF_INTERNAL_KEY:
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       RABBITMQ_HOST: rabbitmq
@@ -236,6 +251,9 @@ services:
       RABBITMQ_USER: ${RABBITMQ_USER:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
       CHAT_RETENTION_DAYS: ${CHAT_RETENTION_DAYS:-30}
+      # El WebSocket valida también los tokens de Microsoft Entra ID
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:-a50f6528-499a-4d94-bcad-ed9b200f7c7b}
+      AZURE_API_CLIENT_ID: ${AZURE_API_CLIENT_ID:-5febc8e2-ee14-4452-8914-7d237eb5a6f5}
       PEDIDOS_SERVICE_URL: http://pedidos:8082
       USUARIO_SERVICE_URL: http://usuario:8081
     ports:

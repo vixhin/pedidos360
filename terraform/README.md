@@ -132,12 +132,24 @@ Una vez completado `terraform apply`, ejecute el script automatizado e idempoten
 .\scripts\deploy-ec2.ps1 -Environment dev -SshKeyPath "C:\Users\tu-usuario\.ssh\pedidos360-dev-key.pem"
 ```
 
+### Variables del despliegue
+
+| Variable | Obligatoria | Descripción |
+| :--- | :--- | :--- |
+| `TURNSTILE_SECRET_KEY` | Primera vez | Clave secreta real del widget de Cloudflare Turnstile. El dominio `<ip>.sslip.io` debe estar agregado en el widget. |
+| `TURNSTILE_SITE_KEY` | No | Clave pública del mismo widget (por defecto, la usada en desarrollo). |
+| `POSTGRES_PASSWORD` | Solo con RDS | Igual a `db_password` de `terraform.tfvars`. Sin RDS se genera y se conserva en la instancia. |
+| `JWT_SECRET`, `BFF_INTERNAL_KEY`, `RABBITMQ_PASSWORD` | No | Si no se definen, se generan una vez y se conservan en `.env.production`. |
+| `KAFKA_ENABLED` | No | `true` levanta Kafka. Requiere una instancia con más memoria que `t3.medium`. |
+
+Los pasos que corren en la instancia están en `scripts/ec2-remote.sh`; los comparten `deploy-ec2.sh` y `deploy-ec2.ps1`.
+
 ### Pasos Internos del Script de Despliegue:
 1. Lee `public_ip` y `public_dns` desde `terraform output`.
 2. Genera dinámicamente `PUBLIC_DOMAIN` (ej. `3-92-44-37.sslip.io`) y `PUBLIC_URL` (`https://3-92-44-37.sslip.io`).
 3. Resuelve el endpoint de API Gateway (`BFF_PUBLIC_URL`).
 4. Se conecta vía SSH a la EC2 e instala/actualiza el código en `/opt/pedidos360/app`.
-5. Genera el archivo `/opt/pedidos360/app/Backend/.env.production`.
+5. Genera `.env.production` conservando las claves anteriores y sincroniza los accesos de PostgreSQL y RabbitMQ.
 6. Levanta los contenedores aislados usando Docker Compose:
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.ec2.yml --env-file .env.production up -d --build

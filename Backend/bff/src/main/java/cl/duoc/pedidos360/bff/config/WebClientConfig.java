@@ -1,5 +1,6 @@
 package cl.duoc.pedidos360.bff.config;
 
+import org.springframework.web.util.DefaultUriBuilderFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -40,36 +41,43 @@ public class WebClientConfig {
 
     @Bean(name = "usuarioClient")
     public WebClient usuarioClient() {
-        return WebClient.builder().baseUrl(usuarioUrl).build();
+        return crear(usuarioUrl);
     }
 
     @Bean(name = "pedidosClient")
     public WebClient pedidosClient() {
-        return WebClient.builder().baseUrl(pedidosUrl).build();
+        return crear(pedidosUrl);
     }
 
     @Bean(name = "carritoClient")
     public WebClient carritoClient() {
-        return WebClient.builder().baseUrl(carritoUrl).build();
+        return crear(carritoUrl);
     }
 
     @Bean(name = "analiticaClient")
     public WebClient analiticaClient() {
-        return WebClient.builder().baseUrl(analiticaUrl).build();
+        return crear(analiticaUrl);
     }
 
     @Bean(name = "productosClient")
     public WebClient productosClient() {
-        return WebClient.builder().baseUrl(productosUrl).build();
+        return crear(productosUrl);
     }
 
     @Bean(name = "notificacionClient")
     public WebClient notificacionClient() {
-        return WebClient.builder().baseUrl(notificacionUrl).build();
+        return crear(notificacionUrl);
     }
 
     @Bean(name = "chatClient")
     public WebClient chatClient() {
-        return WebClient.builder().baseUrl(chatUrl).build();
+        return crear(chatUrl);
+    }
+
+    /** El proxy reenvía rutas y parámetros tal como llegan: no se vuelven a codificar. */
+    private WebClient crear(String baseUrl) {
+        DefaultUriBuilderFactory factory = new DefaultUriBuilderFactory(baseUrl);
+        factory.setEncodingMode(DefaultUriBuilderFactory.EncodingMode.NONE);
+        return WebClient.builder().uriBuilderFactory(factory).build();
     }
 }

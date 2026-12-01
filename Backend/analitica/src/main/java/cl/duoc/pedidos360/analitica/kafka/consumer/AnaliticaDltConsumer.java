@@ -1,5 +1,6 @@
 package cl.duoc.pedidos360.analitica.kafka.consumer;
 
+import java.nio.ByteBuffer;
 import cl.duoc.pedidos360.analitica.entity.AnaliticaEvento;
 import cl.duoc.pedidos360.analitica.entity.ProcessedEvent;
 import cl.duoc.pedidos360.analitica.service.AnaliticaService;
@@ -24,6 +25,8 @@ import java.time.Instant;
 public class AnaliticaDltConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(AnaliticaDltConsumer.class);
+
+    private static final int MAX_DESCRIPCION = 255;
 
     private final AnaliticaService analiticaService;
     private final IdempotencyService idempotencyService;
@@ -54,8 +57,8 @@ public class AnaliticaDltConsumer {
     )
     public void consumeDlt(ConsumerRecord<String, String> record, Acknowledgment acknowledgment) {
         String originalTopic = extractHeader(record, KafkaHeaders.DLT_ORIGINAL_TOPIC, "N/A");
-        String originalPartition = extractHeader(record, KafkaHeaders.DLT_ORIGINAL_PARTITION, "N/A");
-        String originalOffset = extractHeader(record, KafkaHeaders.DLT_ORIGINAL_OFFSET, "N/A");
+        String originalPartition = extractNumericHeader(record, KafkaHeaders.DLT_ORIGINAL_PARTITION, "N/A");
+        String originalOffset = extractNumericHeader(record, KafkaHeaders.DLT_ORIGINAL_OFFSET, "N/A");
         String exceptionMessage = extractHeader(record, KafkaHeaders.DLT_EXCEPTION_MESSAGE, "Sin mensaje");
 
         log.error("[ANALITICA-DLT] Dead letter message received: dltTopic={} dltPartition={} dltOffset={} key={} | origTopic={} origPart={} origOffset={} error='{}'",
@@ -66,6 +69,9 @@ public class AnaliticaDltConsumer {
             String descripcion = String.format("Mensaje derivado a DLT: topic=%s partition=%d offset=%d key=%s origTopic=%s origPartition=%s origOffset=%s error=%s",
                     record.topic(), record.partition(), record.offset(), record.key(), originalTopic, originalPartition, originalOffset, exceptionMessage);
 
+            if (descripcion.length() > MAX_DESCRIPCION) {
+                descripcion = descripcion.substring(0, MAX_DESCRIPCION);
+            }
             AnaliticaEvento metrica = new AnaliticaEvento(null, "ERROR_DLT", descripcion);
 
             // Identificador determinista para idempotencia en DLT basado en las coordenadas inmutables del mensaje
@@ -111,8 +117,25 @@ public class AnaliticaDltConsumer {
     private String extractHeader(ConsumerRecord<String, String> record, String headerName, String defaultValue) {
         Header header = record.headers().lastHeader(headerName);
         if (header != null && header.value() != null) {
-            return new String(header.value(), StandardCharsets.UTF_8);
+            // PostgreSQL rechaza el byte 0x00 en columnas de texto
+            return new String(header.value(), StandardCharsets.UTF_8).replace("\u0000", "");
         }
         return defaultValue;
+    }
+
+    /** Spring Kafka escribe la partición como int (4 bytes) y el offset como long (8 bytes). */
+    private String extractNumericHeader(ConsumerRecord<String, String> record, String headerName, String defaultValue) {
+        Header header = record.headers().lastHeader(headerName);
+        if (header == null || header.value() == null) {
+            return defaultValue;
+        }
+        byte[] value = header.value();
+        if (value.length == Integer.BYTES) {
+            return String.valueOf(ByteBuffer.wrap(value).getInt());
+        }
+        if (value.length == Long.BYTES) {
+            return String.valueOf(ByteBuffer.wrap(value).getLong());
+        }
+        return extractHeader(record, headerName, defaultValue);
     }
 }

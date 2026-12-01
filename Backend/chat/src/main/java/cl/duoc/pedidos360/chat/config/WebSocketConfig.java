@@ -48,6 +48,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final JwtUtil jwtUtil;
     private final RestTemplate restTemplate = new RestTemplate();
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private cl.duoc.pedidos360.chat.security.EntraTokenValidator entraTokenValidator;
+
     public WebSocketConfig(ObjectProvider<ConversacionRepository> conversacionRepositoryProvider,
                            JwtUtil jwtUtil) {
         this.conversacionRepositoryProvider = conversacionRepositoryProvider;
@@ -118,12 +121,19 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                             throw new IllegalArgumentException("Conexión WebSocket rechazada: Token JWT requerido.");
                         }
 
-                        if (!jwtUtil.validateToken(token)) {
-                            log.warn("[WS-CHAT] Connection rejected: Invalid or expired JWT token.");
-                            throw new IllegalArgumentException("Conexión WebSocket rechazada: Token JWT inválido o expirado.");
+                        String authenticatedIdentity;
+                        if (jwtUtil.validateToken(token)) {
+                            authenticatedIdentity = jwtUtil.extractEmail(token);
+                        } else {
+                            // Sesión de Microsoft: Access Token de Entra ID
+                            authenticatedIdentity = entraTokenValidator == null ? null
+                                    : entraTokenValidator.emailDe(token).orElse(null);
+                            if (authenticatedIdentity == null) {
+                                log.warn("[WS-CHAT] Connection rejected: Invalid or expired JWT token.");
+                                throw new IllegalArgumentException("Conexión WebSocket rechazada: Token JWT inválido o expirado.");
+                            }
                         }
 
-                        String authenticatedIdentity = jwtUtil.extractEmail(token);
                         if (authenticatedIdentity == null || authenticatedIdentity.isBlank() || "anonymous".equalsIgnoreCase(authenticatedIdentity)) {
                             log.warn("[WS-CHAT] Connection rejected: Token missing subject identity.");
                             throw new IllegalArgumentException("Conexión WebSocket rechazada: Token sin identidad de usuario.");

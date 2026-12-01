@@ -1,5 +1,6 @@
 package cl.duoc.pedidos360.notificacion.listener;
 
+import org.springframework.messaging.handler.annotation.Payload;
 import cl.duoc.pedidos360.notificacion.config.RabbitMQConfig;
 import cl.duoc.pedidos360.notificacion.entity.Notificacion;
 import cl.duoc.pedidos360.notificacion.event.CarritoExpiradoEvent;
@@ -198,8 +199,8 @@ public class NotificacionEventListener {
                 event.getEventType(), event.getEventId(), event.getEmail());
 
         try {
-            String mensaje = String.format("Has solicitado restablecer tu contraseña. Usa el siguiente token: %s",
-                    event.getResetToken());
+            // El token de recuperación es un secreto: no se persiste ni se muestra en la bandeja
+            String mensaje = "Se solicitó restablecer la contraseña de tu cuenta. Si no fuiste tú, ignora este aviso.";
 
             Notificacion notif = new Notificacion(null, event.getUsuarioId(), mensaje, "SYSTEM");
             notificacionService.enviarNotificacion(notif);
@@ -213,6 +214,15 @@ public class NotificacionEventListener {
                     event.getEventId(), ex.getMessage(), ex);
             channel.basicNack(deliveryTag, false, false);
         }
+    }
+
+    /** Eventos suscritos que este servicio no procesa: se confirman para no dejarlos pendientes. */
+    @RabbitHandler(isDefault = true)
+    public void handleEventoNoProcesado(@Payload Object payload,
+                                        Channel channel,
+                                        @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) throws IOException {
+        log.debug("[NOTIFICACION-SERVICE] Evento sin acción en este servicio: {}", payload.getClass().getSimpleName());
+        channel.basicAck(deliveryTag, false);
     }
 
     public boolean isEventProcessed(String eventId) {

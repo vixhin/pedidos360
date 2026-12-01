@@ -115,6 +115,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      # Instancias ya desplegadas tienen tablas sin historial de Flyway: se registran como linea base
+      FLYWAY_BASELINE_ON_MIGRATE: ${FLYWAY_BASELINE_ON_MIGRATE:-true}
       FRONTEND_ORIGIN: ${PUBLIC_URL}
       DB_USER: ${POSTGRES_USER:?POSTGRES_USER required}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
@@ -143,6 +145,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      # Instancias ya desplegadas tienen tablas sin historial de Flyway: se registran como linea base
+      FLYWAY_BASELINE_ON_MIGRATE: ${FLYWAY_BASELINE_ON_MIGRATE:-true}
       FRONTEND_ORIGIN: ${PUBLIC_URL}
       DB_USER: ${POSTGRES_USER:?POSTGRES_USER required}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}

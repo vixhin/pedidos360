@@ -116,7 +116,8 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
 
         // 4. Verificación de permisos para endpoints administrativos
         String effectiveRole = (String) request.getAttribute("p360.role");
-        boolean isAdmin = isInternal || (effectiveRole != null && (effectiveRole.contains("ADMIN") || "ADMIN".equalsIgnoreCase(effectiveRole)));
+        boolean isService = isInternal && !actuaPorUsuario(request);
+        boolean isAdmin = isService || (effectiveRole != null && (effectiveRole.contains("ADMIN") || "ADMIN".equalsIgnoreCase(effectiveRole)));
 
         if (path.startsWith("/api/pedidos/cupones") && !path.equals("/api/pedidos/cupones/activos")) {
             if (!isAdmin) {
@@ -125,7 +126,8 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
             }
         }
 
-        if (path.startsWith("/api/pedidos/configuracion") || path.startsWith("/api/admin/outbox")) {
+        if (path.startsWith("/api/pedidos/configuracion") || path.startsWith("/api/pedidos/admin")
+                || path.startsWith("/api/admin/outbox")) {
             if (!isAdmin) {
                 sendError(request, response, HttpServletResponse.SC_FORBIDDEN, "Acceso restringido a administradores.");
                 return;
@@ -133,7 +135,7 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
         }
 
         if (path.startsWith("/api/pedidos/internal")) {
-            if (!isInternal) {
+            if (!isService) {
                 sendError(request, response, HttpServletResponse.SC_FORBIDDEN, "Acceso restringido a servicios internos.");
                 return;
             }
@@ -197,5 +199,12 @@ public class ServiceKeyFilter extends OncePerRequestFilter {
         res.setContentType("application/json");
         res.setCharacterEncoding("UTF-8");
         res.getWriter().write(String.format("{\"success\":false,\"message\":\"%s\",\"data\":null}", msg));
+    }
+
+    /** El BFF acompaña la clave interna con la identidad de la persona: en ese caso mandan SUS permisos. */
+    private boolean actuaPorUsuario(HttpServletRequest request) {
+        return request.getHeader("X-User-Sub") != null || request.getHeader("X-User-Id") != null
+                || request.getHeader("X-User-Role") != null || request.getHeader("X-User-Roles") != null
+                || request.getHeader("X-User-Email") != null;
     }
 }

@@ -1,5 +1,14 @@
 package cl.duoc.pedidos360.notificacion.config;
 
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.amqp.rabbit.retry.MessageRecoverer;
+import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
+import java.util.Map;
+import cl.duoc.pedidos360.notificacion.event.CarritoExpiradoEvent;
+import cl.duoc.pedidos360.notificacion.event.PasswordResetSolicitadoEvent;
+import cl.duoc.pedidos360.notificacion.event.PedidoCreadoEvent;
+import cl.duoc.pedidos360.notificacion.event.PedidoEstadoActualizadoEvent;
+import cl.duoc.pedidos360.notificacion.event.RepartidorAsignadoEvent;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.context.annotation.Bean;
@@ -66,6 +75,36 @@ public class RabbitMQConfig {
     public Jackson2JsonMessageConverter messageConverter() {
         Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter();
         converter.setAlwaysConvertToInferredType(true);
+        converter.setJavaTypeMapper(eventTypeMapper());
         return converter;
+    }
+
+    /**
+     * Cada productor publica el nombre de SU clase en la cabecera __TypeId__.
+     * Aquí se traduce a la clase equivalente de este servicio; los eventos que
+     * no interesan se leen como objeto genérico para poder confirmarlos sin error.
+     */
+    private DefaultJackson2JavaTypeMapper eventTypeMapper() {
+        DefaultJackson2JavaTypeMapper mapper = new DefaultJackson2JavaTypeMapper();
+        mapper.setIdClassMapping(Map.ofEntries(
+                Map.entry("cl.duoc.pedidos360.pedidos.event.PedidoCreadoEvent", PedidoCreadoEvent.class),
+                Map.entry("cl.duoc.pedidos360.pedidos.event.PedidoEstadoActualizadoEvent", PedidoEstadoActualizadoEvent.class),
+                Map.entry("cl.duoc.pedidos360.pedidos.event.RepartidorAsignadoEvent", RepartidorAsignadoEvent.class),
+                Map.entry("cl.duoc.pedidos360.carrito.event.CarritoExpiradoEvent", CarritoExpiradoEvent.class),
+                Map.entry("cl.duoc.pedidos360.usuario.event.PasswordResetSolicitadoEvent", PasswordResetSolicitadoEvent.class),
+                Map.entry("cl.duoc.pedidos360.usuario.event.UsuarioLoginExitosoEvent", Object.class),
+                Map.entry("cl.duoc.pedidos360.usuario.event.UsuarioLoginFallidoEvent", Object.class)));
+        return mapper;
+    }
+
+    /**
+     * Con ACK manual el contenedor no rechaza solo: sin rejectManual=true un mensaje
+     * ilegible queda "unacked" para siempre en vez de pasar a la DLQ.
+     */
+    @Bean
+    public MessageRecoverer messageRecoverer() {
+        return (message, cause) -> {
+            throw new AmqpRejectAndDontRequeueException("Reintentos agotados, se envía a la DLQ", true, cause);
+        };
     }
 }

@@ -1,5 +1,8 @@
 package cl.duoc.pedidos360.bff.controller;
 
+import cl.duoc.pedidos360.bff.security.EntraIdentity;
+import cl.duoc.pedidos360.bff.security.UsuarioIdentityResolver;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -58,6 +61,9 @@ public class ProxyController {
 
     @org.springframework.beans.factory.annotation.Value("${bff.internal-key:${BFF_INTERNAL_KEY:}}")
     private String bffInternalKey;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UsuarioIdentityResolver identityResolver;
 
     public ProxyController(
             @Qualifier("productosClient")    WebClient productosClient,
@@ -236,9 +242,11 @@ public class ProxyController {
         HttpMethod method = HttpMethod.valueOf(request.getMethod());
 
         String userSub = jwt != null ? jwt.getSubject() : "anonymous";
-        String userEmail = (jwt != null && jwt.getClaimAsString("email") != null) ? jwt.getClaimAsString("email") : userSub;
-        java.util.List<String> roles = (jwt != null) ? jwt.getClaimAsStringList("roles") : null;
-        String userRoles = (roles != null) ? roles.toString() : "[]";
+        String userEmail = (jwt != null) ? EntraIdentity.email(jwt) : userSub;
+        java.util.List<String> roles = (jwt != null) ? EntraIdentity.appRoles(jwt) : java.util.List.of();
+        // Sin app role asignado, la persona opera como CLIENTE
+        String userRoles = roles.isEmpty() ? "[CLIENTE]" : roles.toString();
+        Optional<Long> userId = (identityResolver != null) ? identityResolver.resolverId(jwt) : Optional.empty();
         log.info("[BFF][PROXY] {} {} | user={} | target={}{}", method, requestUri, userSub, serviceName, fullPath);
 
         try {
@@ -252,6 +260,13 @@ public class ProxyController {
 
             if (bffInternalKey != null && !bffInternalKey.isBlank()) {
                 requestSpec.header("X-Internal-Service-Key", bffInternalKey);
+            }
+            if (userId.isPresent()) {
+                requestSpec.header("X-User-Id", String.valueOf(userId.get()));
+            }
+            String idempotencyKey = request.getHeader("Idempotency-Key");
+            if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+                requestSpec.header("Idempotency-Key", idempotencyKey);
             }
 
             WebClient.RequestHeadersSpec<?> headersSpec;
