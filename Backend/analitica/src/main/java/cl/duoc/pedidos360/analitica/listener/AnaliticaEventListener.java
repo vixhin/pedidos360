@@ -1,5 +1,6 @@
 package cl.duoc.pedidos360.analitica.listener;
 
+import org.springframework.messaging.handler.annotation.Payload;
 import cl.duoc.pedidos360.analitica.config.RabbitMQConfig;
 import cl.duoc.pedidos360.analitica.entity.AnaliticaEvento;
 import cl.duoc.pedidos360.analitica.entity.ProcessedEvent;
@@ -234,6 +235,15 @@ public class AnaliticaEventListener {
                 channel,
                 deliveryTag
         );
+    }
+
+    /** Eventos suscritos que este servicio no procesa: se confirman para no dejarlos pendientes. */
+    @RabbitHandler(isDefault = true)
+    public void handleEventoNoProcesado(@Payload Object payload,
+                                        Channel channel,
+                                        @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) throws IOException {
+        log.debug("[ANALITICA-SERVICE] Evento sin acción en este servicio: {}", payload.getClass().getSimpleName());
+        channel.basicAck(deliveryTag, false);
     }
 
     public boolean isEventProcessed(String eventId) {

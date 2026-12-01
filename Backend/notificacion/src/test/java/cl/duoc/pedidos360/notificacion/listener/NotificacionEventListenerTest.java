@@ -154,7 +154,8 @@ class NotificacionEventListenerTest {
 
         Notificacion notif = captor.getValue();
         assertEquals(5L, notif.getUsuarioId());
-        assertTrue(notif.getMensaje().contains("reset-token-xyz"));
+        assertTrue(notif.getMensaje().contains("restablecer"));
+        assertFalse(notif.getMensaje().contains("reset-token-xyz"), "El token no debe persistirse");
         assertTrue(listener.isEventProcessed("evt-999"));
         verify(channel).basicAck(1L, false);
     }

@@ -1,5 +1,7 @@
 package cl.duoc.pedidos360.chat.config;
 
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.amqp.rabbit.retry.MessageRecoverer;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -69,5 +71,16 @@ public class RabbitMQConfig {
         RabbitTemplate template = new RabbitTemplate(connectionFactory);
         template.setMessageConverter(messageConverter());
         return template;
+    }
+
+    /**
+     * Con ACK manual el contenedor no rechaza solo: sin rejectManual=true un mensaje
+     * ilegible queda "unacked" para siempre en vez de pasar a la DLQ.
+     */
+    @Bean
+    public MessageRecoverer messageRecoverer() {
+        return (message, cause) -> {
+            throw new AmqpRejectAndDontRequeueException("Reintentos agotados, se envía a la DLQ", true, cause);
+        };
     }
 }

@@ -100,6 +100,8 @@ public class KafkaConsumerConfig {
         // Reintentos controlados con backoff configurable
         FixedBackOff backOff = new FixedBackOff(retryIntervalMs, maxAttempts);
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
+        // Con ACK manual hay que confirmar el offset ya derivado al DLT; si no, se relee tras un reinicio
+        errorHandler.setCommitRecovered(true);
 
         errorHandler.setRetryListeners((record, ex, attempt) -> {
             log.warn("[KAFKA-RETRY] Retrying message key={} from topic={} partition={} (attempt {}/{}): {}",
