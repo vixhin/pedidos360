@@ -18,123 +18,136 @@
     @blocked_internal {
         path /actuator/*
         path /api/internal/*
-        path /api/*/internal/*
         path /api/admin/outbox/*
     }
-    respond @blocked_internal 403 {
-        body "{\"success\":false,\"message\":\"Acceso denegado: Endpoint administrativo interno restringido.\"}"
-        close
+    # Un comodín en medio de la ruta solo cubre un nivel (no /api/productos/internal/stock/reservas),
+    # por eso estos casos usan expresión regular. Va en otro matcher: dos tipos distintos se combinan con AND.
+    @blocked_internal_nested {
+        path_regexp (?i)^/api/[^/]+/(?:internal|admin/outbox)(?:/|$)
     }
 
     # Bloqueo del endpoint de bootstrap en producción
     @blocked_bootstrap {
         path /api/auth/bootstrap-admin*
     }
-    respond @blocked_bootstrap 404
 
-    # BFF (API Manager) — valida JWT de Microsoft Entra ID
-    handle /api/bff* {
-        reverse_proxy bff:8090 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
+    # Dentro de "route" se respeta el orden escrito. Fuera de él, los "handle" se evalúan antes
+    # que "respond" y los bloqueos nunca se aplicarían.
+    route {
+        respond @blocked_internal 403 {
+            body "{\"success\":false,\"message\":\"Acceso denegado: Endpoint administrativo interno restringido.\"}"
+            close
         }
-    }
+        respond @blocked_internal_nested 403 {
+            body "{\"success\":false,\"message\":\"Acceso denegado: Endpoint administrativo interno restringido.\"}"
+            close
+        }
+        respond @blocked_bootstrap 404
 
-    # Login/registro de cuenta BD y auth interno
-    handle /api/auth* {
-        reverse_proxy usuario:8081 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
+        # BFF (API Manager) — valida JWT de Microsoft Entra ID
+        handle /api/bff* {
+            reverse_proxy bff:8090 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
         }
-    }
-    handle /api/usuario* {
-        reverse_proxy usuario:8081 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
-        }
-    }
 
-    # Microservicios directos (compatibilidad con login de cuenta BD)
-    handle /api/productos* {
-        reverse_proxy productos:8085 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
+        # Login/registro de cuenta BD y auth interno
+        handle /api/auth* {
+            reverse_proxy usuario:8081 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
         }
-    }
-    handle /api/pedidos* {
-        reverse_proxy pedidos:8082 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
+        handle /api/usuario* {
+            reverse_proxy usuario:8081 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
         }
-    }
-    handle /api/carrito* {
-        reverse_proxy carrito:8083 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
-        }
-    }
-    handle /api/notificacion* {
-        reverse_proxy notificacion:8086 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
-        }
-    }
-    handle /api/analitica* {
-        reverse_proxy analitica:8084 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
-        }
-    }
 
-    # Chat Service (REST directo + WebSocket STOMP)
-    handle /api/chat* {
-        reverse_proxy chat:8091 {
-            header_up -X-Internal-Service-Key
-            header_up -X-User-Id
-            header_up -X-User-Email
-            header_up -X-User-Role
-            header_up -X-User-Roles
-            header_up -X-User-Sub
+        # Microservicios directos (compatibilidad con login de cuenta BD)
+        handle /api/productos* {
+            reverse_proxy productos:8085 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
         }
-    }
-    handle /ws-chat* {
-        reverse_proxy chat:8091
-    }
+        handle /api/pedidos* {
+            reverse_proxy pedidos:8082 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
+        }
+        handle /api/carrito* {
+            reverse_proxy carrito:8083 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
+        }
+        handle /api/notificacion* {
+            reverse_proxy notificacion:8086 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
+        }
+        handle /api/analitica* {
+            reverse_proxy analitica:8084 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
+        }
 
-    # Todo lo demás: el frontend (Angular servido por nginx)
-    handle {
-        reverse_proxy frontend:80
+        # Chat Service (REST directo + WebSocket STOMP)
+        handle /api/chat* {
+            reverse_proxy chat:8091 {
+                header_up -X-Internal-Service-Key
+                header_up -X-User-Id
+                header_up -X-User-Email
+                header_up -X-User-Role
+                header_up -X-User-Roles
+                header_up -X-User-Sub
+            }
+        }
+        handle /ws-chat* {
+            reverse_proxy chat:8091
+        }
+
+        # Todo lo demás: el frontend (Angular servido por nginx)
+        handle {
+            reverse_proxy frontend:80
+        }
     }
 }
