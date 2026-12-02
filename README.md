@@ -4,6 +4,25 @@ Plataforma integral de comercio electrónico y logística de última milla en ti
 
 ---
 
+## Contexto, Problema y Objetivos
+
+**Contexto.** Pedidos360 es una plataforma de comercio electrónico con despacho de última milla. Participan cuatro perfiles: cliente, vendedor, repartidor y administrador.
+
+**Problema.** Un monolito mezcla catálogo, stock, pedidos y despacho. Un fallo en una parte detiene todo, no se puede escalar por separado y no hay trazabilidad de lo que ocurre con cada pedido. Además, la autenticación y los permisos por rol quedan repartidos y sin control central.
+
+**Objetivos medibles y cómo se comprueban**
+
+| # | Objetivo | Indicador | Resultado |
+| :-: | :--- | :--- | :--- |
+| 1 | Separar el dominio en servicios independientes con datos aislados | 8 servicios y 7 bases PostgreSQL, una por servicio | Cumplido (ver *Microservicios y Puertos*) |
+| 2 | Que todo acceso desde el navegador pase por un único punto con token válido | Toda llamada a `/api/bff/**` sin token responde 401 | 153 de 153 comprobaciones de extremo a extremo correctas (perfil de producción) |
+| 3 | Restringir cada operación por rol y scope | Matriz de permisos por ruta en el BFF (ver *Seguridad*) | Comprobado con las cuentas de cada rol |
+| 4 | Desacoplar los servicios con mensajería | Cada evento de pedido llega a los servicios interesados y los fallos terminan en una cola de errores | Comprobado en RabbitMQ y Kafka (ver *Mensajería*) |
+| 5 | Despliegue reproducible con un solo comando | Terraform crea la infraestructura y `scripts/deploy-ec2.sh` despliega | Ensayo de despliegue: 23 comprobaciones correctas, 0 fallidas |
+| 6 | Calidad verificable | Pruebas unitarias en los 8 servicios y pruebas de extremo a extremo | 338 pruebas unitarias con 0 fallos; 153/153 y 153/153 de extremo a extremo |
+
+---
+
 ## Contenido
 
 1. [Arquitectura General del Sistema](#arquitectura-general-del-sistema)
@@ -18,6 +37,10 @@ Plataforma integral de comercio electrónico y logística de última milla en ti
 10. [Variables de Entorno y Manejo Seguro de Secretos](#variables-de-entorno-y-manejo-seguro-de-secretos)
 11. [Infraestructura como Código (Terraform) y Despliegue en AWS](#infraestructura-como-codigo-terraform-y-despliegue-en-aws)
 12. [Pruebas y Calidad de Código](#pruebas-y-calidad-de-codigo)
+13. [Seguridad: Roles, Scopes y Validaciones](#seguridad-roles-scopes-y-validaciones)
+14. [Mensajería y Streaming: Colas, Tópicos y Evidencia](#mensajeria-y-streaming-colas-topicos-y-evidencia)
+15. [Verificación y Resultados](#verificacion-y-resultados)
+16. [Despliegue con Terraform (paso a paso)](#despliegue-con-terraform-paso-a-paso)
 
 ---
 
@@ -318,9 +341,10 @@ La infraestructura está automatizada en `terraform/` con módulos desacoplados:
 * `ec2`: Instancia Ubuntu 22.04 optimizada (t3.medium o t3.large, EBS gp3 cifrado e IMDSv2 obligatorio).
 * `elastic_ip`: Dirección IP pública persistente asociada al dominio sslip.io.
 * `api_gateway`: API Gateway HTTP para enrutamiento seguro hacia el BFF.
+* `rds`: base PostgreSQL administrada (opcional, se activa con `enable_rds = true`).
 
 > [!NOTE]
-> La arquitectura está diseñada específicamente para optimizar costos en **AWS Academy Learner Lab**, evitando servicios administrados de alto costo (RDS, EKS, ALB o NAT Gateway) y manteniendo un gasto mensual estimado inferior al límite de créditos asignados.
+> La arquitectura está diseñada específicamente para optimizar costos en **AWS Academy Learner Lab**, evitando servicios administrados de alto costo (EKS, ALB o NAT Gateway) y dejando RDS como opción y manteniendo un gasto mensual estimado inferior al límite de créditos asignados.
 
 ---
 
@@ -336,3 +360,108 @@ Para ejecutar las pruebas en un microservicio:
 cd Backend/<servicio>
 ./mvnw test          # En Windows PowerShell: .\mvnw test
 ```
+
+---
+
+## Seguridad: Roles, Scopes y Validaciones
+
+**Cadena de control.** El token de Microsoft Entra ID llega al BFF. El BFF valida firma, emisor, audiencia y expiración con las claves públicas de Microsoft y exige el scope `access_as_user`. Después agrega sus propias cabeceras de identidad y llama al servicio con una clave interna (`X-Internal-Service-Key`). Caddy elimina esas cabeceras de cualquier petición que venga del navegador.
+
+**Matriz de permisos en el BFF**
+
+| Ruta bajo `/api/bff` | Requisito |
+| :--- | :--- |
+| `GET productos/**`, `carrito/**`, `notificaciones/**`, `pedidos/**` (consulta y creación) | scope `access_as_user` |
+| `POST` / `PUT productos/**` | rol VENDEDOR o ADMIN |
+| `DELETE productos/**`, `DELETE pedidos/**` | rol ADMIN |
+| `PUT pedidos/**` (actualización) | rol ADMIN, VENDEDOR o REPARTIDOR |
+| `PUT pedidos/{id}/estado` | scope; el servicio valida qué cambio permite cada rol (el cliente solo cancela el suyo) |
+| `pedidos/cupones`, `pedidos/configuracion`, `pedidos/admin/**` | rol ADMIN |
+| `usuarios/me` | scope `access_as_user` |
+| `usuarios/**` (gestión), `analitica/**`, `admin/rabbit/**`, `admin/kafka/**` | rol ADMIN |
+| `chat/**` | CLIENTE, REPARTIDOR, ADMIN o scope |
+| Cualquier otra ruta | token válido |
+
+**Otros controles**
+* **Rutas internas bloqueadas desde fuera.** Caddy responde 403 a `/actuator/*`, `/api/internal/*`, `/api/<servicio>/internal/*` y `/api/*/admin/outbox/*`, y 404 a `/api/auth/bootstrap-admin`.
+* **Chat por WebSocket.** El servicio de chat acepta el JWT local o el token de Microsoft, que valida con `EntraTokenValidator` (firma, emisor, audiencia, expiración y scope).
+* **Login local protegido.** BCrypt con costo 12, tokens de refresco rotativos y Cloudflare Turnstile. Turnstile solo protege el login y el registro locales; el inicio de sesión con Microsoft no lo usa. En producción el servicio `usuario` no arranca con la clave de prueba de Cloudflare, por eso el despliegue pide la clave secreta real.
+* **Sin administrador automático.** El perfil de desarrollo no crea administradores y en producción el bootstrap está bloqueado.
+* **Secretos validados al iniciar.** `StartupSecretsValidator` impide arrancar en producción con valores débiles o por defecto.
+* **Pruebas de validación.** Las pruebas de extremo a extremo comprueban 401 sin token, 403 con rol insuficiente, que el BFF no permita escalar privilegios y el bloqueo de rutas internas.
+
+---
+
+## Mensajería y Streaming: Colas, Tópicos y Evidencia
+
+**RabbitMQ** (exchange `pedidos360.events`, tipo topic):
+
+| Cola | Claves de enrutamiento | Consumidor | Cola de errores |
+| :--- | :--- | :--- | :--- |
+| `cart.queue` | `pedido.creado` | carrito | `cart.dlq` |
+| `notifications.queue` | `pedido.#`, `carrito.#`, `usuario.#` | notificación | `notifications.dlq` |
+| `analytics.queue` | `#` (todos los eventos) | analítica | `analytics.dlq` |
+| `chat.pedido.estado.queue` | `pedido.estado.actualizado` | chat | `chat.dlq` (exchange `chat.dlx`) |
+
+Los consumidores confirman con `basicAck` solo después de procesar. Si fallan, el mensaje va con `basicNack` al exchange `pedidos360.dlx` y queda en la cola de errores para revisarlo.
+
+**Kafka** (modo KRaft): tópico `pedidos360.pedidos.v1` (3 particiones, retención 24 h) y `pedidos360.pedidos.dlt.v1` (retención 7 días). El servicio de pedidos publica con el patrón Outbox: el pedido y el evento se guardan en la misma transacción. Analítica consume con idempotencia. Los mensajes que fallan van al tópico DLT con sus cabeceras de error.
+
+**Cómo ver la evidencia**
+* RabbitMQ: `http://localhost:15672` (pestañas *Queues* y *Exchanges*).
+* Kafka UI: `http://localhost:8089` (*Topics*, *Messages* y *Consumers*).
+* Terminal: `./scripts/kafka-admin.sh list-topics` y `./scripts/kafka-admin.sh list-groups`.
+
+---
+
+## Verificación y Resultados
+
+Estos resultados se obtuvieron levantando el sistema completo con Docker Compose sobre bases de datos nuevas.
+
+| Verificación | Resultado |
+| :--- | :--- |
+| Pruebas unitarias de los 8 servicios (JUnit 5 y Mockito) | 338 pruebas, 0 fallos |
+| Extremo a extremo, perfil de producción (Caddy, RabbitMQ, Kafka, Entra ID simulado) | 153 de 153 correctas |
+| Extremo a extremo, perfil de desarrollo | 153 de 153 correctas |
+| Ensayo del script de despliegue (claves, redespliegues, Kafka, Flyway en los 7 servicios) | 23 correctas, 0 fallidas |
+
+| Servicio | Pruebas unitarias | Fallos |
+| :--- | :-: | :-: |
+| usuario | 86 | 0 |
+| pedidos | 69 | 0 |
+| productos | 27 | 0 |
+| carrito | 25 | 0 |
+| notificacion | 26 | 0 |
+| analitica | 49 | 0 |
+| chat | 31 | 0 |
+| bff | 25 | 0 |
+
+Las pruebas con Microsoft usan un proveedor de identidad simulado que firma tokens con las mismas reglas de emisor, audiencia y scope. El inicio de sesión real con Microsoft se prueba aparte, en el navegador.
+
+---
+
+## Despliegue con Terraform (paso a paso)
+
+Requisitos: Terraform, AWS CLI, Git Bash, la llave `.pem` y las credenciales del laboratorio.
+
+1. Credenciales de AWS Academy en `~/.aws/credentials`.
+2. Infraestructura:
+   ```bash
+   cd terraform/environments/dev
+   terraform init
+   terraform plan -out=plan.tfplan
+   terraform apply plan.tfplan
+   cd ../../..
+   ```
+3. En Cloudflare, en el widget de Turnstile, agregar el dominio `<ip-con-guiones>.sslip.io` y copiar la **Secret Key**. La IP sale de `terraform -chdir=terraform/environments/dev output -raw public_ip`.
+4. Desplegar. El script clona `main`, genera `.env.production`, levanta Docker Compose y comprueba la salud de cada contenedor y de Flyway:
+   ```bash
+   TURNSTILE_SECRET_KEY='<clave secreta>' ./scripts/deploy-ec2.sh dev <ruta/llave.pem>
+   ```
+   * Con Kafka: agregar `KAFKA_ENABLED=true` (usar una instancia con más memoria que `t3.medium`).
+   * Con RDS: agregar `POSTGRES_PASSWORD='<db_password de terraform.tfvars>'`.
+   * En PowerShell: `$env:TURNSTILE_SECRET_KEY='...'; .\scripts\deploy-ec2.ps1 -Environment dev -SshKeyPath <llave.pem>`
+   * Las demás claves se generan solas, se guardan en la instancia y se conservan en los redespliegues.
+5. En Azure, en el registro de la aplicación SPA, agregar `https://<ip-con-guiones>.sslip.io` como URI de redirección.
+
+El detalle de cada variable está en `terraform/README.md` y `docs/DEPLOYMENT_RUNBOOK.md`.
