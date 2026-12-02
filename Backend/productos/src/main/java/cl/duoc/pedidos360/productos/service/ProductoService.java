@@ -15,6 +15,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -153,9 +154,16 @@ public class ProductoService {
             term = "ABARROTES";
         }
 
-        List<Producto> resultados = productoRepository.buscarPorTermino(term);
-        if (resultados.isEmpty() && !term.equals(rawTerm)) {
-            resultados = productoRepository.buscarPorTermino(rawTerm);
+        // Primero las coincidencias directas con lo escrito; luego las de la categoría sugerida por el sinónimo
+        List<Producto> resultados = new ArrayList<>(productoRepository.buscarPorTermino(rawTerm));
+        if (!term.equals(rawTerm)) {
+            for (Producto candidato : productoRepository.buscarPorTermino(term)) {
+                boolean repetido = resultados.stream().anyMatch(r ->
+                        r == candidato || (r.getId() != null && r.getId().equals(candidato.getId())));
+                if (!repetido) {
+                    resultados.add(candidato);
+                }
+            }
         }
 
         return resultados.stream()

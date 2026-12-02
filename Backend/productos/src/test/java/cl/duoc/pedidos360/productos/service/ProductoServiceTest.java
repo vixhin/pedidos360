@@ -79,11 +79,25 @@ class ProductoServiceTest {
     @Test
     @DisplayName("buscarPorNombre - mapeo semántico y término")
     void testBuscarPorNombre() {
+        when(productoRepository.buscarPorTermino("chela")).thenReturn(List.of());
         when(productoRepository.buscarPorTermino("BEBIDAS")).thenReturn(List.of(mockProducto));
 
         List<ProductoResponseDTO> resultado = productoService.buscarPorNombre("chela");
 
         assertThat(resultado).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("buscarPorNombre - la coincidencia directa va primero y no se pierde por el sinónimo")
+    void testBuscarPorNombreCoincidenciaDirectaPrimero() {
+        Producto exacto = new Producto(99L, "SKU-99", "Leche entera 123", "pruebas", "x", 1000.0, 1, "http://img");
+        when(productoRepository.buscarPorTermino("leche entera 123")).thenReturn(List.of(exacto));
+        when(productoRepository.buscarPorTermino("LACTEOS")).thenReturn(List.of(mockProducto));
+
+        List<ProductoResponseDTO> resultado = productoService.buscarPorNombre("Leche entera 123");
+
+        assertThat(resultado).hasSize(2);
+        assertThat(resultado.get(0).getId()).isEqualTo(99L);
     }
 
     @Test
