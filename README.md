@@ -456,8 +456,6 @@ Las pruebas con Microsoft usan un proveedor de identidad simulado que firma toke
 | Despliegue con Terraform y `scripts/deploy-ec2.sh` | Sí | Ensayo local con comandos simulados | Despliegue en AWS con evidencia |
 | Registro de la URL HTTPS como URI de redirección en Azure | Manual | No | Hacerlo tras el despliegue |
 
-Las capturas del portal de Azure y de la consola de AWS se agregan al informe cuando existan.
-
 ---
 
 ## Equipo y Entrega
