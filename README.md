@@ -40,7 +40,9 @@ Plataforma integral de comercio electrónico y logística de última milla en ti
 13. [Seguridad: Roles, Scopes y Validaciones](#seguridad-roles-scopes-y-validaciones)
 14. [Mensajería y Streaming: Colas, Tópicos y Evidencia](#mensajeria-y-streaming-colas-topicos-y-evidencia)
 15. [Verificación y Resultados](#verificacion-y-resultados)
-16. [Despliegue con Terraform (paso a paso)](#despliegue-con-terraform-paso-a-paso)
+16. [Estado de Implementación](#estado-de-implementacion)
+17. [Equipo y Entrega](#equipo-y-entrega)
+18. [Despliegue con Terraform (paso a paso)](#despliegue-con-terraform-paso-a-paso)
 
 ---
 
@@ -437,6 +439,39 @@ Estos resultados se obtuvieron levantando el sistema completo con Docker Compose
 | bff | 25 | 0 |
 
 Las pruebas con Microsoft usan un proveedor de identidad simulado que firma tokens con las mismas reglas de emisor, audiencia y scope. El inicio de sesión real con Microsoft se prueba aparte, en el navegador.
+
+---
+
+## Estado de Implementación
+
+| Capacidad | Implementado | Probado | Pendiente |
+| :--- | :-: | :--- | :--- |
+| Inicio de sesión con Microsoft Entra ID (PKCE) | Sí | Con proveedor de identidad simulado y en el navegador local | Prueba con el tenant real y los tres roles |
+| Roles, scopes y control por propietario | Sí | Sí (401 y 403) | — |
+| Inicio de sesión local con Turnstile | Sí | Sí (en producción exige la clave real) | — |
+| RabbitMQ con colas de errores (DLQ) | Sí | Sí | — |
+| Kafka con outbox, idempotencia y tópico de errores (DLT) | Sí | Sí, incluida la caída de Kafka | Clúster de varios brokers |
+| Chat en tiempo real autenticado | Sí | Sí | — |
+| Migraciones Flyway en los 7 servicios | Sí | Sí (base nueva y base existente) | — |
+| Despliegue con Terraform y `scripts/deploy-ec2.sh` | Sí | Ensayo local con comandos simulados | Despliegue en AWS con evidencia |
+| Registro de la URL HTTPS como URI de redirección en Azure | Manual | No | Hacerlo tras el despliegue |
+
+Las capturas del portal de Azure y de la consola de AWS se agregan al informe cuando existan.
+
+---
+
+## Equipo y Entrega
+
+Asignatura DSY1107 Desarrollo Cloud Native I, sección 001D. Docente: Jorge Augusto Niochet.
+
+| Integrante | Contribución |
+| :--- | :--- |
+| Martin Gauna | BFF, mensajería RabbitMQ y Kafka, motor comercial, interfaz por rol, Terraform, CI y pruebas |
+| Valentina Ruiz | Análisis SonarQube, endurecimiento de pedidos, productos, carrito y notificaciones, migraciones Flyway |
+| Vicente Maulén | Frontend inicial, identidad, despliegue en EC2, correcciones y verificación final |
+| Freddy Muñoz | Cuenta propietaria del tenant de Microsoft Entra ID |
+
+Material de la entrega: este README, `docs/` (runbook de despliegue, reversa, rotación de secretos, análisis estático y costos), el informe técnico y la presentación.
 
 ---
 
