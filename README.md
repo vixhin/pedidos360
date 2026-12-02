@@ -444,8 +444,18 @@ Las pruebas con Microsoft usan un proveedor de identidad simulado que firma toke
 
 ## Estado de Implementación
 
-| Capacidad | Implementado | Probado | Pendiente |
-| :--- | :-: | :--- | :--- |
+| Capacidad | Estado | Cómo se probó |
+| :--- | :-: | :--- |
+| Inicio de sesión con Microsoft Entra ID (PKCE) | Hecho | Proveedor de identidad simulado y navegador local |
+| Roles, scopes y control por propietario | Hecho | Comprobaciones 401 y 403 de punta a punta |
+| Inicio de sesión local con Turnstile | Hecho | Pruebas de login; en producción exige la clave real |
+| RabbitMQ con colas de errores (DLQ) | Hecho | Comprobaciones de punta a punta |
+| Kafka con outbox, idempotencia y tópico de errores (DLT) | Hecho | Comprobaciones de punta a punta, incluida la caída de Kafka |
+| Chat en tiempo real autenticado | Hecho | Comprobaciones de punta a punta |
+| Migraciones Flyway en los 7 servicios | Hecho | Base nueva y base existente |
+| Despliegue con Terraform y `scripts/deploy-ec2.sh` | Hecho | Ensayo del script real: 23 de 23 comprobaciones |
+
+--- | :-: | :--- |
 | Inicio de sesión con Microsoft Entra ID (PKCE) | Sí | Con proveedor de identidad simulado y en el navegador local | Prueba con el tenant real y los tres roles |
 | Roles, scopes y control por propietario | Sí | Sí (401 y 403) | — |
 | Inicio de sesión local con Turnstile | Sí | Sí (en producción exige la clave real) | — |
